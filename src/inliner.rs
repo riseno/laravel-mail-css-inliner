@@ -1,0 +1,176 @@
+use std::panic;
+use std::path::PathBuf;
+
+use css_inline::CSSInliner;
+
+/// Moves the CSS of an email's `<style>` tags, and of the configured stylesheets, into `style`
+/// attributes.
+#[derive(Debug, Clone)]
+pub(crate) struct Inliner {
+    css_files: Vec<PathBuf>,
+}
+
+impl Inliner {
+    pub(crate) const fn new(css_files: Vec<PathBuf>) -> Self {
+        Self { css_files }
+    }
+
+    /// The HTML with its CSS inlined, or the HTML as it is, with a warning, when inlining fails.
+    pub(crate) fn inline_or_keep(&self, html: String) -> String {
+        // A panic in the inliner mustn't keep the email from being sent either.
+        let inlined = panic::catch_unwind(|| self.inline(&html))
+            .unwrap_or_else(|_| Err("the inliner panicked".to_owned()));
+
+        match inlined {
+            Ok(inlined) => inlined,
+            Err(error) => {
+                tracing::warn!(%error, "The email's CSS couldn't be inlined, so it is sent as it is");
+                html
+            }
+        }
+    }
+
+    fn inline(&self, html: &str) -> Result<String, String> {
+        // Read on every email, so an edited stylesheet shows without a restart, as views do.
+        let mut extra_css = String::new();
+        for path in &self.css_files {
+            let css = std::fs::read_to_string(path)
+                .map_err(|error| format!("{} can't be read: {error}", path.display()))?;
+            extra_css.push_str(&css);
+            extra_css.push('\n');
+        }
+
+        CSSInliner::options()
+            // A `link` tag could point anywhere the server can reach, so it's never fetched. The
+            // tag stays for the mail clients that fetch it themselves.
+            .load_remote_stylesheets(false)
+            .keep_link_tags(true)
+            // `@media` can't go in a `style` attribute, and responsive email needs it.
+            .keep_at_rules(true)
+            .extra_css((!extra_css.is_empty()).then(|| extra_css.into()))
+            .build()
+            .inline(html)
+            .map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::ErrorKind;
+    use std::net::TcpListener;
+
+    use super::*;
+
+    fn inline(html: &str) -> String {
+        Inliner::new(Vec::new()).inline(html).unwrap()
+    }
+
+    #[test]
+    fn class_and_tag_selectors_become_inline_styles() {
+        let html = inline(
+            "<style>p { margin: 0; } .lead { color: #09090b; }</style>\
+             <p class=\"lead\">Shipped</p>",
+        );
+
+        assert!(
+            html.contains(r#"<p class="lead" style="margin: 0;color: #09090b;">Shipped</p>"#),
+            "{html}"
+        );
+        assert!(!html.contains("<style>"), "{html}");
+    }
+
+    #[test]
+    fn media_queries_stay_in_a_style_tag() {
+        let html = inline(
+            "<style>.inner { width: 560px; } \
+             @media (max-width: 600px) { .inner { width: 100% !important; } }</style>\
+             <table class=\"inner\"></table>",
+        );
+
+        assert!(
+            html.contains(r#"<table class="inner" style="width: 560px;">"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "<style>@media (max-width: 600px) { .inner { width: 100% !important; } }"
+            ),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn inline_styles_win_unless_the_stylesheet_says_important() {
+        let html = inline(
+            "<style>a { color: blue; font-weight: 600; } \
+             .button { background: white !important; }</style>\
+             <a class=\"button\" style=\"color: red; background: black;\">Track</a>",
+        );
+
+        assert!(
+            html.contains(r#"style="font-weight: 600;color: red;background: white !important""#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn remote_stylesheets_are_never_fetched() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        server.set_nonblocking(true).unwrap();
+        let link = format!(
+            r#"<link rel="stylesheet" href="http://{}/mail.css">"#,
+            server.local_addr().unwrap()
+        );
+
+        let html = inline(&format!("{link}<p>Shipped</p>"));
+
+        assert!(html.contains(&link), "{html}");
+        let accepted = server.accept().map(drop).map_err(|error| error.kind());
+        assert_eq!(accepted, Err(ErrorKind::WouldBlock));
+    }
+
+    #[test]
+    fn local_stylesheets_are_added() {
+        let stylesheet = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/app/resources/css/mail.css"
+        );
+
+        let html = Inliner::new(vec![stylesheet.into()])
+            .inline(r#"<p class="notice">Shipped</p>"#)
+            .unwrap();
+
+        assert!(
+            html.contains(r#"style="text-transform: uppercase;""#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn malformed_rules_are_skipped_and_the_rest_inlined() {
+        let html = inline(
+            "<style>p > > a { color: red; } p { margin: 0; } h2 { color: blue</style>\
+             <p>Hi</p><h2>Shipped</h2>",
+        );
+
+        assert!(html.contains(r#"<p style="margin: 0;">Hi</p>"#), "{html}");
+        assert!(
+            html.contains(r#"<h2 style="color: blue;">Shipped</h2>"#),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn a_failure_keeps_the_html_as_it_is() {
+        let html = "<style>h1 { color: red; }</style><h1>Shipped</h1>".to_owned();
+        let inliner = Inliner::new(vec!["/missing/mail.css".into()]);
+
+        assert!(
+            inliner
+                .inline(&html)
+                .unwrap_err()
+                .contains("/missing/mail.css")
+        );
+        assert_eq!(inliner.inline_or_keep(html.clone()), html);
+    }
+}

@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+
+{% block head %}
+    <style>
+        .content h1 { font-size: 22px; }
+        .notice { color: #b91c1c; }
+        @media only screen and (max-width: 600px) { .notice { font-size: 18px !important; } }
+    </style>
+{% endblock %}

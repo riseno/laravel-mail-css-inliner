@@ -1,0 +1,10 @@
+{% extends "mail.base" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Order #{{ order_id }} shipped</h1>
+    <p class="notice">It arrives on Friday.</p>
+    <img src="cid:logo" alt="Acme">
+
+    {{ mail.button("Track your order", url) }}
+{% endblock %}

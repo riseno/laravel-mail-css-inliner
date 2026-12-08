@@ -1,0 +1,23 @@
+[package]
+name = "laravel-mail-css-inliner"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Inlines the CSS of every HTML email Laravel Rust sends."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/riseno/laravel-mail-css-inliner"
+keywords = ["laravel", "email", "css", "inline", "mail"]
+categories = ["web-programming", "email"]
+publish = false
+
+[dependencies]
+laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false, features = ["minijinja"] }
+# Without `http` and `file`, css-inline can't fetch a stylesheet an email links to.
+css-inline = { version = "0.27", default-features = false }
+# Already in laravel-rust's dependency tree.
+tracing = "0.1"
+
+[dev-dependencies]
+# Already in laravel-rust's dependency tree. The tests read what the crate logs.
+tracing-subscriber = "0.3"
