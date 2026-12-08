@@ -9,7 +9,8 @@ readme = "README.md"
 repository = "https://github.com/riseno/laravel-mail-css-inliner"
 keywords = ["laravel", "email", "css", "inline", "mail"]
 categories = ["web-programming", "email"]
-publish = false
+# Git already leaves it out. This keeps it out when packaging outside git too.
+exclude = [".env"]
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false, features = ["minijinja"] }

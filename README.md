@@ -2,10 +2,10 @@
 
 CSS inlining for [Laravel Rust](https://laravel.com/rust) mail, the counterpart of [fedeisas/laravel-mail-css-inliner](https://github.com/fedeisas/laravel-mail-css-inliner) for PHP. Some mail clients ignore `<style>` tags, so the [mail docs](https://laravel.com/rust/docs/mail#customizing-the-layout) warn that CSS in a mail view's `head` block can't be relied on. This crate moves that CSS, and the layout's own, into the `style` attributes of the elements it matches, with [css-inline](https://crates.io/crates/css-inline), every time an email renders.
 
-Requires Rust 1.99 or newer and `laravel-rust` 0.2.0 with its `minijinja` feature, which is on by default. The crate isn't on crates.io yet, so add it from git:
+Requires Rust 1.99 or newer and `laravel-rust` 0.2.0 with its `minijinja` feature, which is on by default:
 
 ```toml
-laravel-mail-css-inliner = { git = "https://github.com/riseno/laravel-mail-css-inliner" }
+laravel-mail-css-inliner = "0.1"
 ```
 
 Then register the provider in `src/app.rs`:
