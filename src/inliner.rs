@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::panic;
 use std::path::PathBuf;
 
@@ -40,18 +41,40 @@ impl Inliner {
             extra_css.push('\n');
         }
 
-        CSSInliner::options()
+        let mut options = CSSInliner::options()
             // A `link` tag could point anywhere the server can reach, so it's never fetched. The
             // tag stays for the mail clients that fetch it themselves.
             .load_remote_stylesheets(false)
             .keep_link_tags(true)
-            // `@media` can't go in a `style` attribute, and responsive email needs it.
+            // The rules a `style` attribute can't hold, such as `@media`, `@font-face` and
+            // `:hover`, stay in their `<style>` tag for the mail clients that read it.
             .keep_at_rules(true)
-            .extra_css((!extra_css.is_empty()).then(|| extra_css.into()))
+            .remove_inlined_selectors(true);
+        let mut html = Cow::Borrowed(html);
+        if !extra_css.is_empty() {
+            // css-inline's extra CSS keeps only its at-rules, so the stylesheets go in a `<style>`
+            // tag of the email's own, after the others in `<head>`.
+            match head_end(&html) {
+                Some(end) => html
+                    .to_mut()
+                    .insert_str(end, &format!("<style>{extra_css}</style>")),
+                // Without a `<head>`, only their `:hover` and similar rules are lost.
+                None => options = options.extra_css(Some(extra_css.into())),
+            }
+        }
+
+        options
             .build()
-            .inline(html)
+            .inline(&html)
             .map_err(|error| error.to_string())
     }
+}
+
+/// Where the `</head>` tag starts, in any letter case.
+fn head_end(html: &str) -> Option<usize> {
+    html.as_bytes()
+        .windows(7)
+        .position(|tag| tag.eq_ignore_ascii_case(b"</head>"))
 }
 
 #[cfg(test)]
@@ -60,6 +83,11 @@ mod tests {
     use std::net::TcpListener;
 
     use super::*;
+
+    const STYLESHEET: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/app/resources/css/mail.css"
+    );
 
     fn inline(html: &str) -> String {
         Inliner::new(Vec::new()).inline(html).unwrap()
@@ -100,6 +128,31 @@ mod tests {
     }
 
     #[test]
+    fn rules_that_cant_be_inlined_stay_in_a_style_tag() {
+        let html = inline(
+            "<head><style>\
+             @font-face { font-family: Inter; src: url(https://acme.test/inter.woff2); }\
+             a { color: #09090b; } a:hover { color: #71717b; } a:focus { outline: 2px solid; }\
+             p::before { content: \"→\"; }\
+             </style></head><p><a href=\"/\">Track</a></p>",
+        );
+
+        assert!(
+            html.contains(r#"<a href="/" style="color: #09090b;">"#),
+            "{html}"
+        );
+        let (_, style) = html.split_once("<style>").unwrap();
+        let (style, _) = style.split_once("</style>").unwrap();
+        assert_eq!(
+            style,
+            "@font-face { font-family: Inter; src: url(https://acme.test/inter.woff2); }\n\
+             a:hover { color: #71717b; }\n\
+             a:focus { outline: 2px solid; }\n\
+             p::before { content: \"→\"; }"
+        );
+    }
+
+    #[test]
     fn inline_styles_win_unless_the_stylesheet_says_important() {
         let html = inline(
             "<style>a { color: blue; font-weight: 600; } \
@@ -130,13 +183,26 @@ mod tests {
     }
 
     #[test]
-    fn local_stylesheets_are_added() {
-        let stylesheet = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/tests/app/resources/css/mail.css"
-        );
+    fn local_stylesheets_are_added_to_the_head() {
+        let html = Inliner::new(vec![STYLESHEET.into()])
+            .inline(r#"<html><head><title>Shipped</title></head><p class="notice">Shipped</p>"#)
+            .unwrap();
 
-        let html = Inliner::new(vec![stylesheet.into()])
+        assert!(
+            html.contains(r#"<p class="notice" style="text-transform: uppercase;">"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "<title>Shipped</title><style>.notice:hover { text-decoration: underline; }</style></head>"
+            ),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn local_stylesheets_are_inlined_into_html_without_a_head() {
+        let html = Inliner::new(vec![STYLESHEET.into()])
             .inline(r#"<p class="notice">Shipped</p>"#)
             .unwrap();
 

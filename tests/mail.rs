@@ -144,20 +144,17 @@ async fn a_sent_email_has_its_css_inlined() {
     assert!(button.contains("color: #ffffff;"), "{button}");
     assert!(button.contains("text-decoration: none"), "{button}");
     assert!(!button.contains("underline"), "{button}");
-    // The layout's and the base view's media queries stay, and nothing else does.
-    assert!(
-        html.contains(
-            "@media only screen and (max-width: 600px) {\n.inner { width: 100% !important; }"
-        ),
-        "{html}"
-    );
-    assert!(
-        html.contains(
-            "@media only screen and (max-width: 600px) { .notice { font-size: 18px !important; } }"
-        ),
-        "{html}"
-    );
-    assert!(!html.contains(".content h1"), "{html}");
+    // What a `style` attribute can't hold stays in the head, and what was inlined doesn't.
+    let head = &html[..html.find("</head>").unwrap()];
+    for kept in [
+        "@media only screen and (max-width: 600px) {\n.inner { width: 100% !important; }",
+        "@media only screen and (max-width: 600px) { .notice { font-size: 18px !important; } }",
+        r#"@font-face { font-family: "Inter"; src: url("https://acme.test/fonts/inter.woff2") format("woff2"); }"#,
+        ".button:hover { opacity: 0.8; }",
+    ] {
+        assert!(head.contains(kept), "{head}");
+    }
+    assert!(!head.contains(".content h1"), "{head}");
 }
 
 #[laravel::test]
@@ -207,11 +204,15 @@ async fn a_local_stylesheet_is_inlined_too() {
     let app = configure(&outbox, true).with_env("MAIL_CSS_INLINER_FILES", "resources/css/mail.css");
 
     let email = send(app, &outbox).await;
+    let html = email.html().unwrap();
 
     assert!(
-        tag(email.html().unwrap(), "notice").contains("text-transform: uppercase;"),
-        "{:?}",
-        email.html()
+        tag(html, "notice").contains("text-transform: uppercase;"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<style>.notice:hover { text-decoration: underline; }</style></head>"),
+        "{html}"
     );
 }
 

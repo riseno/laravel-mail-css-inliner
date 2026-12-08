@@ -1,1 +1,2 @@
 .notice { text-transform: uppercase; }
+.notice:hover { text-decoration: underline; }

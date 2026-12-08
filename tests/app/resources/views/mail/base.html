@@ -2,8 +2,10 @@
 
 {% block head %}
     <style>
+        @font-face { font-family: "Inter"; src: url("https://acme.test/fonts/inter.woff2") format("woff2"); }
         .content h1 { font-size: 22px; }
         .notice { color: #b91c1c; }
+        .button:hover { opacity: 0.8; }
         @media only screen and (max-width: 600px) { .notice { font-size: 18px !important; } }
     </style>
 {% endblock %}
