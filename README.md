@@ -2,11 +2,13 @@
 
 CSS inlining for [Laravel Rust](https://laravel.com/rust) mail, the counterpart of [fedeisas/laravel-mail-css-inliner](https://github.com/fedeisas/laravel-mail-css-inliner) for PHP. Some mail clients ignore `<style>` tags, so the [mail docs](https://laravel.com/rust/docs/mail#customizing-the-layout) warn that CSS in a mail view's `head` block can't be relied on. This crate moves that CSS, and the layout's own, into the `style` attributes of the elements it matches, with [css-inline](https://crates.io/crates/css-inline), every time an email renders.
 
-Requires Rust 1.99 or newer and `laravel-rust` 0.2.0 with its `minijinja` feature, which is on by default:
+Requires Rust 1.99 or newer and `laravel-rust` 0.3.0 with its `minijinja` feature, which is on by default:
 
 ```toml
-laravel-mail-css-inliner = "0.1"
+laravel-mail-css-inliner = "0.2"
 ```
+
+For `laravel-rust` 0.2, use `laravel-mail-css-inliner = "0.1"`.
 
 Then register the provider in `src/app.rs`:
 
@@ -74,7 +76,7 @@ Inlining never stops an email. When a stylesheet in `MAIL_CSS_INLINER_FILES` can
 
 ## Why the views
 
-Laravel Rust 0.2.0 has no event before an email is sent, and a `Transport` receives an `Email` it can't change. A wrapper around a transport could only rewrite the HTML of a transport it builds itself, never Resend's, SES's or a failover mailer's. So the crate works on the views instead, through `ViewConfig::minijinja`, which every MiniJinja environment applies after Laravel's own setup. An application that renders `.html` views with an engine other than MiniJinja isn't inlined.
+Laravel Rust 0.3.0 has no event before an email is sent, and a `Transport` receives an `Email` it can't change. A wrapper around a transport could only rewrite the HTML of a transport it builds itself, never Resend's, SES's or a failover mailer's. So the crate works on the views instead, through `ViewConfig::minijinja`, which every MiniJinja environment applies after Laravel's own setup. An application that renders `.html` views with an engine other than MiniJinja isn't inlined.
 
 ## Testing
 
