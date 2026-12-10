@@ -1526,7 +1526,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-mail-css-inliner"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "css-inline",
  "laravel-rust",

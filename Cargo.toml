@@ -1,6 +1,6 @@
 [package]
 name = "laravel-mail-css-inliner"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Inlines the CSS of every HTML email Laravel Rust sends."
