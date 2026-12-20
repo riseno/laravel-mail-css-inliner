@@ -11,12 +11,12 @@ It is the counterpart of [fedeisas/laravel-mail-css-inliner](https://github.com/
 ## Requirements
 
 - Rust 1.99 or newer.
-- `laravel-rust` 0.3.0 with its `minijinja` feature, which is on by default. For `laravel-rust` 0.2, use `laravel-mail-css-inliner = "0.1"`.
+- `laravel-rust` 0.4.0 with its `minijinja` feature, which is on by default. For `laravel-rust` 0.3, use `laravel-mail-css-inliner = "0.2"`; for 0.2, use `"0.1"`.
 
 ## Install
 
 ```toml
-laravel-mail-css-inliner = "0.2"
+laravel-mail-css-inliner = "0.3"
 ```
 
 ## At a glance
@@ -128,7 +128,7 @@ css-inline is built without its `http` and `file` features. The only files the c
 What the crate leaves alone, and what it can't reach yet.
 
 - **Untouched:** the text body, attachments, inline images, headers and tags stay byte for byte as Laravel rendered them.
-- **HTML given as a string**, as in `Message::new().html("<p>..</p>")`, isn't inlined. Laravel Rust 0.3.0 has no hook before an email is sent, and a `Transport` gets an `Email` it can't change, so the crate works on the views through `ViewConfig::minijinja`.
+- **HTML given as a string**, as in `Message::new().html("<p>..</p>")`, isn't inlined. Laravel Rust 0.4.0 has no hook before an email is sent, and a `Transport` gets an `Email` it can't change, so the crate works on the views through `ViewConfig::minijinja`.
 - **Other view engines:** `.html` views rendered by an engine other than MiniJinja aren't inlined.
 - **Rewritten HTML:** css-inline parses the email as a browser does and writes it out again, so tables gain `<tbody>`, entities such as `&copy;` become characters, and attributes come in css-inline's order.
 
