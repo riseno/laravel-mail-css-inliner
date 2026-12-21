@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Moves to css-inline 1.0, from 0.27. An email nested a few thousand elements deep no longer overflows the stack, which aborted the process instead of sending the email as it is, and inlining takes less memory.
+- `MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES=true` (`CssInlinerConfig::css_to_attributes`, off by default) repeats the inlined CSS in HTML attributes, such as `bgcolor`, `align` and `width`, for the mail clients that ignore CSS, such as classic Outlook.
+- An email on the framework's mail layout, as in this crate's tests, is inlined byte for byte as with 0.3.0. Other HTML can change where css-inline fixed bugs:
+  - In HTML without a `<head>`, the rules of `MAIL_CSS_INLINER_FILES` that a `style` attribute can't hold, such as `:hover` and `@media`, stay in a `<style>` tag instead of being lost.
+  - An unclosed rule, such as `h2 { color: blue`, no longer swallows the CSS after it into one `style` attribute.
+  - Of two declarations of one property in different letter case, such as `margin` and Foundation's `Margin`, only the one that wins is kept.
+  - `!important` written without a space or in capitals, such as `red!IMPORTANT`, becomes `red !important`, which more mail clients read.
+  - A `<style data-css-inline="keep">` tag stays as written, and a `<style data-css-inline="ignore">` tag is removed like the other inlined tags.
+  - A leading blank line in `<pre>` and `<textarea>` is kept, `.a\ b` no longer matches `class="a b"`, and a few more comments in `<style>` tags are dropped.
+  - The `<style>` tag that holds what can't be inlined from `MAIL_CSS_INLINER_FILES` is added after inlining, so a `*` rule no longer gives it a `style` attribute.
+
+### Upgrading
+
+- `CssInlinerConfig` has a new public field, `css_to_attributes`. Code that builds it with a struct literal adds `css_to_attributes: false`; code that sets its fields in `with_config` needs no change.
+- If you snapshot your HTML email, check it against the list above.
+
 ## 0.3.0
 
 - Requires `laravel-rust` 0.4.0. For `laravel-rust` 0.3, stay on 0.2.

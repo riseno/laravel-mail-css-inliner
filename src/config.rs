@@ -1,6 +1,7 @@
 use laravel::config::Section;
 
-/// Whether email is inlined, and the stylesheets added to every email.
+/// Whether email is inlined, the stylesheets added to every email, and whether the CSS is repeated
+/// in HTML attributes.
 ///
 /// Set fields in `with_config` to override the environment.
 #[derive(Debug, Clone, Section)]
@@ -12,6 +13,10 @@ pub struct CssInlinerConfig {
     /// path resolves against the application's base path.
     #[env("MAIL_CSS_INLINER_FILES", separator = ",")]
     pub css_files: Vec<String>,
+    /// Whether HTML attributes that repeat the inlined CSS, such as `bgcolor`, `align` and
+    /// `width`, are added for the mail clients that ignore CSS, such as classic Outlook.
+    #[env("MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES", default = false)]
+    pub css_to_attributes: bool,
 }
 
 #[cfg(test)]
@@ -26,6 +31,7 @@ mod tests {
 
         assert!(config.enabled);
         assert!(config.css_files.is_empty());
+        assert!(!config.css_to_attributes);
     }
 
     #[test]
@@ -36,6 +42,7 @@ mod tests {
                 "MAIL_CSS_INLINER_FILES",
                 "resources/css/mail.css, /srv/brand.css",
             ),
+            ("MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES", "true"),
         ]);
         let config = CssInlinerConfig::from_env(&env);
 
@@ -44,5 +51,6 @@ mod tests {
             config.css_files,
             ["resources/css/mail.css", "/srv/brand.css"]
         );
+        assert!(config.css_to_attributes);
     }
 }

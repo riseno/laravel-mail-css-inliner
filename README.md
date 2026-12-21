@@ -16,7 +16,7 @@ It is the counterpart of [fedeisas/laravel-mail-css-inliner](https://github.com/
 ## Install
 
 ```toml
-laravel-mail-css-inliner = "0.3"
+laravel-mail-css-inliner = "0.4"
 ```
 
 ## At a glance
@@ -31,6 +31,8 @@ laravel-mail-css-inliner = "0.3"
 ```sh
 # .env: inline local stylesheets too, separated by commas.
 MAIL_CSS_INLINER_FILES=resources/css/mail.css
+# Repeat the CSS in attributes such as bgcolor, for classic Outlook.
+MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES=true
 # Or turn inlining off.
 MAIL_CSS_INLINER_ENABLED=false
 ```
@@ -54,7 +56,7 @@ Nothing else changes: mailables, mailers and tests stay as they are.
 
 ## Configure
 
-Two environment variables add stylesheets to every email or turn inlining off.
+Three environment variables add stylesheets to every email, repeat the CSS in HTML attributes, or turn inlining off.
 
 ```sh
 MAIL_CSS_INLINER_FILES=resources/css/mail.css,resources/css/brand.css
@@ -64,10 +66,11 @@ MAIL_CSS_INLINER_FILES=resources/css/mail.css,resources/css/brand.css
 | --- | --- | --- |
 | `MAIL_CSS_INLINER_ENABLED` | `true` | Whether email is inlined. With `false` the provider does nothing |
 | `MAIL_CSS_INLINER_FILES` | *none* | Local stylesheets inlined into every email, separated by commas. A relative path resolves against the application's base path |
+| `MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES` | `false` | Whether the inlined CSS is repeated in HTML attributes, such as `bgcolor`, `align`, `valign`, `width` and `height`, for the mail clients that ignore CSS, such as classic Outlook. Attributes already on an element stay as they are |
 
 - The stylesheets are read each time an email renders, so an edited file shows on the next email without a restart.
-- They go in a `<style>` tag at the end of the email's `<head>`, so a rule in them wins over an equally specific rule of the layout's.
-- `CssInlinerConfig` is an ordinary [configuration section](https://laravel.com/rust/docs/configuration), so `with_config` can change either setting.
+- They are inlined after the email's own CSS, so a rule in them wins over an equally specific rule of the layout's. What of them a `style` attribute can't hold goes in a `<style>` tag at the end of the email's `<head>`.
+- `CssInlinerConfig` is an ordinary [configuration section](https://laravel.com/rust/docs/configuration), so `with_config` can change any of these settings.
 
 ## What is inlined
 
@@ -130,7 +133,7 @@ What the crate leaves alone, and what it can't reach yet.
 - **Untouched:** the text body, attachments, inline images, headers and tags stay byte for byte as Laravel rendered them.
 - **HTML given as a string**, as in `Message::new().html("<p>..</p>")`, isn't inlined. Laravel Rust 0.4.0 has no hook before an email is sent, and a `Transport` gets an `Email` it can't change, so the crate works on the views through `ViewConfig::minijinja`.
 - **Other view engines:** `.html` views rendered by an engine other than MiniJinja aren't inlined.
-- **Rewritten HTML:** css-inline parses the email as a browser does and writes it out again, so tables gain `<tbody>`, entities such as `&copy;` become characters, and attributes come in css-inline's order.
+- **Rewritten HTML:** css-inline parses the email as a browser does and writes it out again, so tables gain `<tbody>`, entities such as `&copy;` become characters, and attributes come in css-inline's order. Most comments in `<style>` tags are dropped, and of two declarations of one property in different letter case, such as Foundation's `margin` and `Margin`, only the one that wins is kept.
 
 ## License
 

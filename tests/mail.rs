@@ -216,6 +216,25 @@ async fn a_local_stylesheet_is_inlined_too() {
     );
 }
 
+#[laravel::test]
+async fn old_mail_clients_can_get_the_css_as_html_attributes() {
+    let outbox = Outbox::default();
+    let app = configure(&outbox, true).with_env("MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES", "true");
+
+    let email = send(app, &outbox).await;
+    let html = email.html().unwrap();
+
+    // The layout's background color and alignment, for the mail clients that ignore CSS.
+    assert!(
+        tag(html, "wrapper").contains(r##"bgcolor="#ffffff""##),
+        "{html}"
+    );
+    assert!(
+        tag(html, "inner-cell").contains(r#"align="left""#),
+        "{html}"
+    );
+}
+
 /// Collects what is logged on this thread.
 #[derive(Clone, Default)]
 struct Log(Arc<Mutex<Vec<u8>>>);

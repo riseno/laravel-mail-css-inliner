@@ -42,6 +42,7 @@ impl ServiceProvider for CssInlinerServiceProvider {
                     .map(|path| config.app.base_path.join(path))
                     .collect(),
             )
+            .css_to_attributes(section.css_to_attributes)
         };
 
         // Laravel calls this for each MiniJinja environment it builds, after its own setup, so

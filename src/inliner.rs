@@ -1,19 +1,28 @@
-use std::borrow::Cow;
 use std::panic;
 use std::path::PathBuf;
 
-use css_inline::CSSInliner;
+use css_inline::{CssInliner, KeepUninlinedCss, TagHandling};
 
 /// Moves the CSS of an email's `<style>` tags, and of the configured stylesheets, into `style`
 /// attributes.
 #[derive(Debug, Clone)]
 pub(crate) struct Inliner {
     css_files: Vec<PathBuf>,
+    css_to_attributes: bool,
 }
 
 impl Inliner {
     pub(crate) const fn new(css_files: Vec<PathBuf>) -> Self {
-        Self { css_files }
+        Self {
+            css_files,
+            css_to_attributes: false,
+        }
+    }
+
+    /// Whether the HTML attributes that repeat the inlined CSS, such as `bgcolor`, are added.
+    pub(crate) const fn css_to_attributes(mut self, enabled: bool) -> Self {
+        self.css_to_attributes = enabled;
+        self
     }
 
     /// The HTML with its CSS inlined, or the HTML as it is, with a warning, when inlining fails.
@@ -41,40 +50,25 @@ impl Inliner {
             extra_css.push('\n');
         }
 
-        let mut options = CSSInliner::options()
+        let mut options = CssInliner::options()
             // A `link` tag could point anywhere the server can reach, so it's never fetched. The
             // tag stays for the mail clients that fetch it themselves.
-            .load_remote_stylesheets(false)
-            .keep_link_tags(true)
+            .link_tags(TagHandling::Keep)
             // The rules a `style` attribute can't hold, such as `@media`, `@font-face` and
             // `:hover`, stay in their `<style>` tag for the mail clients that read it.
-            .keep_at_rules(true)
-            .remove_inlined_selectors(true);
-        let mut html = Cow::Borrowed(html);
+            .keep_uninlined_css(KeepUninlinedCss::All)
+            .css_to_attributes(self.css_to_attributes);
         if !extra_css.is_empty() {
-            // css-inline's extra CSS keeps only its at-rules, so the stylesheets go in a `<style>`
-            // tag of the email's own, after the others in `<head>`.
-            match head_end(&html) {
-                Some(end) => html
-                    .to_mut()
-                    .insert_str(end, &format!("<style>{extra_css}</style>")),
-                // Without a `<head>`, only their `:hover` and similar rules are lost.
-                None => options = options.extra_css(Some(extra_css.into())),
-            }
+            // It goes after the email's own CSS, and what of it can't be inlined goes in a
+            // `<style>` tag at the end of `<head>`.
+            options = options.extra_css(extra_css);
         }
 
         options
             .build()
-            .inline(&html)
+            .inline(html)
             .map_err(|error| error.to_string())
     }
-}
-
-/// Where the `</head>` tag starts, in any letter case.
-fn head_end(html: &str) -> Option<usize> {
-    html.as_bytes()
-        .windows(7)
-        .position(|tag| tag.eq_ignore_ascii_case(b"</head>"))
 }
 
 #[cfg(test)]
@@ -207,7 +201,29 @@ mod tests {
             .unwrap();
 
         assert!(
-            html.contains(r#"style="text-transform: uppercase;""#),
+            html.contains(r#"<p class="notice" style="text-transform: uppercase;">"#),
+            "{html}"
+        );
+        assert!(
+            html.contains("<style>.notice:hover { text-decoration: underline; }</style></head>"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn css_can_be_repeated_in_html_attributes() {
+        let html = Inliner::new(Vec::new())
+            .css_to_attributes(true)
+            .inline(
+                "<style>td { background-color: #09090b; text-align: center; }</style>\
+                 <table><tr><td>Track</td></tr></table>",
+            )
+            .unwrap();
+
+        assert!(
+            html.contains(
+                r##"<td bgcolor="#09090b" align="center" style="background-color: #09090b;text-align: center;">"##
+            ),
             "{html}"
         );
     }
@@ -224,6 +240,20 @@ mod tests {
             html.contains(r#"<h2 style="color: blue;">Shipped</h2>"#),
             "{html}"
         );
+    }
+
+    #[test]
+    fn deeply_nested_html_is_inlined() {
+        let depth = 5_000;
+        let html = format!(
+            "<style>p {{ margin: 0; }}</style>{}<p>Shipped</p>{}",
+            "<div>".repeat(depth),
+            "</div>".repeat(depth)
+        );
+
+        let html = Inliner::new(Vec::new()).inline_or_keep(html);
+
+        assert!(html.contains(r#"<p style="margin: 0;">Shipped</p>"#));
     }
 
     #[test]
