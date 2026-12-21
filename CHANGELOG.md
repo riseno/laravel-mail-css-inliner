@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+Released on 2026-12-21.
 
 - Moves to css-inline 1.0, from 0.27. An email nested a few thousand elements deep no longer overflows the stack, which aborted the process instead of sending the email as it is, and inlining takes less memory.
 - `MAIL_CSS_INLINER_CSS_TO_ATTRIBUTES=true` (`CssInlinerConfig::css_to_attributes`, off by default) repeats the inlined CSS in HTML attributes, such as `bgcolor`, `align` and `width`, for the mail clients that ignore CSS, such as classic Outlook.
