@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+Released on 2026-12-23.
+
+- Supports `laravel-rust` 0.5.0, which it now requires. For `laravel-rust` 0.4, stay on 0.4.
+- No changes to the API: 0.5.0's breaking changes (job dispatch returning an `Option`, `retry_on_lost_connection` removed, new fields on `App`) don't touch this crate.
+
 ## 0.4.0
 
 Released on 2026-12-21.
