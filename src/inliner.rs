@@ -73,6 +73,7 @@ impl Inliner {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::io::ErrorKind;
     use std::net::TcpListener;
 
@@ -85,6 +86,28 @@ mod tests {
 
     fn inline(html: &str) -> String {
         Inliner::new(Vec::new()).inline(html).unwrap()
+    }
+
+    /// The declarations of the `style` attribute of the element whose opening tag starts with
+    /// `start`. A set, because css-inline's order for them isn't part of what the test checks.
+    fn declarations<'a>(html: &'a str, start: &str) -> BTreeSet<&'a str> {
+        let from = html
+            .find(start)
+            .unwrap_or_else(|| panic!("no {start} in:\n{html}"));
+        let tag = &html[from..from + html[from..].find('>').unwrap()];
+        let style = tag
+            .split("style=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+
+        style
+            .split(';')
+            .map(str::trim)
+            .filter(|declaration| !declaration.is_empty())
+            .collect()
     }
 
     #[test]
@@ -154,8 +177,13 @@ mod tests {
              <a class=\"button\" style=\"color: red; background: black;\">Track</a>",
         );
 
-        assert!(
-            html.contains(r#"style="font-weight: 600;color: red;background: white !important""#),
+        assert_eq!(
+            declarations(&html, "<a class=\"button\""),
+            BTreeSet::from([
+                "font-weight: 600",
+                "color: red",
+                "background: white !important"
+            ]),
             "{html}"
         );
     }

@@ -1,5 +1,6 @@
 //! A real mailable sent through the framework, to a transport that keeps what it's given.
 
+use std::collections::BTreeSet;
 use std::io;
 use std::sync::{Arc, Mutex};
 
@@ -120,6 +121,28 @@ fn tag<'a>(html: &'a str, class: &str) -> &'a str {
     &html[start..=end]
 }
 
+/// The declarations of the `style` attribute of the element whose opening tag starts with
+/// `start`. A set, because css-inline's order for them isn't part of what the test checks.
+fn declarations<'a>(html: &'a str, start: &str) -> BTreeSet<&'a str> {
+    let from = html
+        .find(start)
+        .unwrap_or_else(|| panic!("no {start} in:\n{html}"));
+    let tag = &html[from..from + html[from..].find('>').unwrap()];
+    let style = tag
+        .split("style=\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+
+    style
+        .split(';')
+        .map(str::trim)
+        .filter(|declaration| !declaration.is_empty())
+        .collect()
+}
+
 #[laravel::test]
 async fn a_sent_email_has_its_css_inlined() {
     let outbox = Outbox::default();
@@ -128,15 +151,22 @@ async fn a_sent_email_has_its_css_inlined() {
     let html = email.html().unwrap();
 
     // The layout's rule for every heading, and the base view's rule that replaces its size.
-    assert!(
-        html.contains(
-            "<h1 style=\"margin: 0 0 24px;color: #09090b;font-size: 22px;font-weight: 600;\
-             line-height: 1.3;letter-spacing: -0.02em;\">Order #42 shipped</h1>"
-        ),
+    assert!(html.contains(">Order #42 shipped</h1>"), "{html}");
+    assert_eq!(
+        declarations(html, "<h1 style=\""),
+        BTreeSet::from([
+            "color: #09090b",
+            "font-size: 22px",
+            "font-weight: 600",
+            "letter-spacing: -0.02em",
+            "line-height: 1.3",
+            "margin: 0 0 24px",
+        ]),
         "{html}"
     );
-    assert!(
-        tag(html, "notice").contains(r#"style="color: #b91c1c;margin: 0 0 16px;""#),
+    assert_eq!(
+        declarations(html, r#"<p class="notice""#),
+        BTreeSet::from(["color: #b91c1c", "margin: 0 0 16px"]),
         "{html}"
     );
     // The button keeps its own color, and no underline, over the layout's rule for links.

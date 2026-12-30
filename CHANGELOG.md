@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The declarations in a `style` attribute can come in a different order: css-inline 1.0.3 writes them differently from 1.0.0. The same declarations are kept, and nothing in this crate depends on their order. If you snapshot inlined HTML, compare declarations rather than strings.
+
 ## 0.6.0
 
 Released on 2026-12-27.
